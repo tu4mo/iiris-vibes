@@ -46,6 +46,7 @@ on-screen help.
 - `collision` – keeps the unicorn out of solid props and finds nearby pumpkins.
 - `Ground`, `GroundCover`, `terrain` – the ground shader, the grass, pebbles and leaves on
   top, and the noise they share so grass grows where the ground is painted green.
-- `Pumpkin`, `Bats`, `Wisps` – the pumpkins, the flock of bats and the drifting lights.
+- `Pumpkin`, `Wisps` – the pumpkins and the drifting lights.
+- `Bat`, `Bats` – the bat model, and the flock that follows the player.
 - `controls` – the key bindings.
 - `state` – per-frame player state shared outside React, and which pumpkins have been eaten.
