@@ -1,32 +1,48 @@
-# React + TypeScript + Vite
+# Pelottava
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A spooky little 3D game (_pelottava_ is Finnish for "scary"): roam an endless moonlit
+graveyard as a skeleton unicorn with a glossy magenta mane. Dodge or jump over the rocks
+and headstones, walk up to a jack-o'-lantern to eat it, and roar to scatter the bats that
+follow you around. There's no goal and no way to lose.
 
-Currently, two official plugins are available:
+The shapes and textures are all generated in code, with no model or image files. It's built
+with [three.js](https://threejs.org) through
+[React Three Fiber](https://github.com/pmndrs/react-three-fiber).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Controls
 
-## React Compiler
+| Key                  | Action                           |
+| -------------------- | -------------------------------- |
+| `W` `S` or `↑` `↓`   | Walk forwards and backwards      |
+| `A` `D` or `←` `→`   | Turn                             |
+| `Shift`              | Gallop (hold while moving)       |
+| `Space`              | Jump                             |
+| `E`                  | Roar (hold)                      |
+| Mouse drag           | Look around                      |
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Development
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+npm install
+npm run dev     # start the dev server
+npm run build   # type-check and build to dist/
+npm run lint    # oxlint
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Layout
+
+Everything below is in `src/game`; `src/App.tsx` sets up the canvas, post-processing and
+on-screen help.
+
+- `Player` – movement, jumping, eating and the chase camera.
+- `SkeletonUnicorn`, `Hair`, `bones` – the unicorn's model and animation, its springy mane
+  and tail, and the helpers that build bone shapes.
+- `World`, `Chunk` – the sky and moonlight, and the 32×32 chunks of scenery that load around
+  the player as it moves.
+- `layout` – decides what stands where. It's seeded, so a chunk always comes back the same.
+- `collision` – keeps the unicorn out of solid props and finds nearby pumpkins.
+- `Ground`, `GroundCover`, `terrain` – the ground shader, the grass, pebbles and leaves on
+  top, and the noise they share so grass grows where the ground is painted green.
+- `Pumpkin`, `Bats`, `Wisps` – the pumpkins, the flock of bats and the drifting lights.
+- `controls` – the key bindings.
+- `state` – per-frame player state shared outside React, and which pumpkins have been eaten.
