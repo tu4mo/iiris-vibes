@@ -1,64 +1,54 @@
 import {
-  BufferGeometry,
-  CanvasTexture,
   CatmullRomCurve3,
-  Euler,
   Float32BufferAttribute,
   LatheGeometry,
-  Matrix4,
   MeshStandardMaterial,
-  Quaternion,
+  NoColorSpace,
   RepeatWrapping,
-  SRGBColorSpace,
   TubeGeometry,
   Vector2,
   Vector3,
 } from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { indexedGeometry, merge, taperedTube, type Vec3 } from './geometry'
+import { canvasTexture } from './textures'
 
-export type Vec3 = [number, number, number]
-
-// Helpers for building organic bone shapes procedurally. Every geometry they return is indexed and
-// carries position, normal and uv attributes, so they can all be merged into a single draw call.
+// The bone material, and the bone and hair shapes the unicorn is assembled from.
 
 function boneTextures() {
   const size = 512
-  const color = document.createElement('canvas')
-  const bump = document.createElement('canvas')
-  color.width = color.height = bump.width = bump.height = size
-  const c = color.getContext('2d')!
-  const b = bump.getContext('2d')!
-
-  c.fillStyle = '#f2e4c4'
-  c.fillRect(0, 0, size, size)
-  b.fillStyle = '#808080'
-  b.fillRect(0, 0, size, size)
-
-  const blotch = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string) => {
-    const gradient = ctx.createRadialGradient(x, y, 0, x, y, r)
-    gradient.addColorStop(0, fill)
-    gradient.addColorStop(1, 'rgba(0,0,0,0)')
-    ctx.fillStyle = gradient
-    ctx.fillRect(x - r, y - r, r * 2, r * 2)
+  const layerLines = (ctx: CanvasRenderingContext2D, fill: string) => {
+    ctx.fillStyle = fill
+    for (let y = 0; y < size; y += 4) ctx.fillRect(0, y, size, 1)
   }
 
-  // Faint tonal variation, like ivory-coloured filament.
-  const tints = ['rgba(225,205,165,0.12)', 'rgba(255,250,235,0.14)']
-  for (let i = 0; i < 160; i++) {
-    blotch(c, Math.random() * size, Math.random() * size, 20 + Math.random() * 60, tints[i % tints.length])
-  }
-
-  // 3D-print layer lines.
-  for (let y = 0; y < size; y += 4) {
-    b.fillStyle = 'rgba(0,0,0,0.25)'
-    b.fillRect(0, y, size, 1)
-    c.fillStyle = 'rgba(200,180,140,0.08)'
-    c.fillRect(0, y, size, 1)
-  }
-
-  const map = new CanvasTexture(color)
-  map.colorSpace = SRGBColorSpace
-  const bumpMap = new CanvasTexture(bump)
+  const map = canvasTexture(size, size, (ctx) => {
+    ctx.fillStyle = '#f2e4c4'
+    ctx.fillRect(0, 0, size, size)
+    // Faint tonal variation, like ivory-coloured filament.
+    const tints = ['rgba(225,205,165,0.12)', 'rgba(255,250,235,0.14)']
+    for (let i = 0; i < 160; i++) {
+      const x = Math.random() * size
+      const y = Math.random() * size
+      const r = 20 + Math.random() * 60
+      const gradient = ctx.createRadialGradient(x, y, 0, x, y, r)
+      gradient.addColorStop(0, tints[i % tints.length])
+      gradient.addColorStop(1, 'rgba(0,0,0,0)')
+      ctx.fillStyle = gradient
+      ctx.fillRect(x - r, y - r, r * 2, r * 2)
+    }
+    // 3D-print layer lines.
+    layerLines(ctx, 'rgba(200,180,140,0.08)')
+  })
+  const bumpMap = canvasTexture(
+    size,
+    size,
+    (ctx) => {
+      ctx.fillStyle = '#808080'
+      ctx.fillRect(0, 0, size, size)
+      layerLines(ctx, 'rgba(0,0,0,0.25)')
+    },
+    NoColorSpace,
+  )
   for (const texture of [map, bumpMap]) {
     texture.wrapS = texture.wrapT = RepeatWrapping
     texture.repeat.set(2, 2)
@@ -96,68 +86,6 @@ export function longBone(length: number, radius: number) {
   )
 }
 
-type Section = { z: number; y?: number; w: number; h: number }
-
-/** Sweeps (super)elliptical cross-sections along +Z. Useful for skulls and other blobby bones. */
-export function loft(sections: Section[], radial = 18, squareness = 2) {
-  const positions: number[] = []
-  const uvs: number[] = []
-  const indices: number[] = []
-  const e = 2 / squareness
-  sections.forEach((s, i) => {
-    for (let j = 0; j <= radial; j++) {
-      const a = (j / radial) * Math.PI * 2
-      const cos = Math.cos(a)
-      const sin = Math.sin(a)
-      positions.push(
-        s.w * Math.sign(cos) * Math.abs(cos) ** e,
-        (s.y ?? 0) + s.h * Math.sign(sin) * Math.abs(sin) ** e,
-        s.z,
-      )
-      uvs.push(j / radial, i / (sections.length - 1))
-    }
-  })
-  for (let i = 0; i < sections.length - 1; i++) {
-    for (let j = 0; j < radial; j++) {
-      const a = i * (radial + 1) + j
-      const b = a + radial + 1
-      indices.push(a, a + 1, b, a + 1, b + 1, b)
-    }
-  }
-  const geometry = new BufferGeometry()
-  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
-  geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2))
-  geometry.setIndex(indices)
-  geometry.computeVertexNormals()
-  return geometry
-}
-
-/** A tube through `points` whose thickness follows `taper(t)` from start (t = 0) to end (t = 1). */
-export function taperedTube(
-  points: Vec3[],
-  radius: number,
-  taper: (t: number) => number = () => 1,
-  tubular = 20,
-  radial = 7,
-) {
-  const curve = new CatmullRomCurve3(points.map((p) => new Vector3(...p)))
-  const geometry = new TubeGeometry(curve, tubular, radius, radial, false)
-  const position = geometry.attributes.position
-  const center = new Vector3()
-  const v = new Vector3()
-  for (let i = 0; i <= tubular; i++) {
-    curve.getPointAt(i / tubular, center)
-    const k = taper(i / tubular)
-    for (let j = 0; j <= radial; j++) {
-      const index = i * (radial + 1) + j
-      v.fromBufferAttribute(position, index).sub(center).multiplyScalar(k).add(center)
-      position.setXYZ(index, v.x, v.y, v.z)
-    }
-  }
-  geometry.computeVertexNormals()
-  return geometry
-}
-
 /** A flat bone (shoulder blade, pelvic wing) with rounded edges, outlined by `corners`. */
 export function bonePlate(corners: Vec3[], thickness: number) {
   const outline = new CatmullRomCurve3(corners.map((p) => new Vector3(...p)), true)
@@ -186,36 +114,8 @@ export function bonePlate(corners: Vec3[], thickness: number) {
       else indices.push(base, a, b)
     }
   }
-  const face = new BufferGeometry()
-  face.setAttribute('position', new Float32BufferAttribute(positions, 3))
-  face.setAttribute('uv', new Float32BufferAttribute(uvs, 2))
-  face.setIndex(indices)
-  face.computeVertexNormals()
-
   const rim = new TubeGeometry(outline, 48, thickness / 2, 6, true)
-  return mergeGeometries([face, rim])
-}
-
-
-export function place(
-  geometry: BufferGeometry,
-  position: Vec3 = [0, 0, 0],
-  rotation: Vec3 = [0, 0, 0],
-  scale: Vec3 = [1, 1, 1],
-) {
-  return geometry.applyMatrix4(
-    new Matrix4().compose(
-      new Vector3(...position),
-      new Quaternion().setFromEuler(new Euler(...rotation)),
-      new Vector3(...scale),
-    ),
-  )
-}
-
-export function merge(geometries: BufferGeometry[]) {
-  const merged = mergeGeometries(geometries)
-  geometries.forEach((g) => g.dispose())
-  return merged
+  return merge([indexedGeometry(positions, uvs, indices), rim])
 }
 
 const LOCK_TUBULAR = 36

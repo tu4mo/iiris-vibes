@@ -36,6 +36,9 @@ const cameraGoal = new Vector3()
 const lookGoal = new Vector3()
 const look = new Vector3(0, 1.8, 2)
 
+/** Wraps an angle to -PI..PI. */
+const wrapAngle = (angle: number) => MathUtils.euclideanModulo(angle + Math.PI, Math.PI * 2) - Math.PI
+
 export function Player() {
   const ref = useRef<Group>(null)
   const motion = useRef<Motion>({ speed: 0, airborne: false, roar: 0, graze: 0, chew: 0, dip: 0 })
@@ -158,8 +161,8 @@ export function Player() {
       // mouth will be, then, as the head comes down, until the mouth is right over the pumpkin.
       const dx = food.x - pos.x
       const dz = food.z - pos.z
-      const turn = MathUtils.euclideanModulo(Math.atan2(dx, dz) - player.heading + Math.PI, Math.PI * 2) - Math.PI
-      player.heading += turn * (1 - Math.exp(-6 * dt))
+      const turn = wrapAngle(Math.atan2(dx, dz) - player.heading)
+      player.heading = MathUtils.damp(player.heading, player.heading + turn, 6, dt)
       const distance = Math.hypot(dx, dz) || 1
       const pull = 1 - Math.exp(-5 * dt)
       const aim = m.graze ** 4
@@ -200,7 +203,7 @@ export function Player() {
     // offset swings back behind the unicorn once it starts moving again.
     const o = orbit.current
     if (!o.dragging && Math.abs(m.speed) > 0.5) {
-      o.yaw = MathUtils.damp(MathUtils.euclideanModulo(o.yaw + Math.PI, Math.PI * 2) - Math.PI, 0, 2, dt)
+      o.yaw = MathUtils.damp(wrapAngle(o.yaw), 0, 2, dt)
       o.pitch = MathUtils.damp(o.pitch, 0, 2, dt)
     }
     const side = sideView.current

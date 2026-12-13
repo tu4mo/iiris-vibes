@@ -39,10 +39,11 @@ on-screen help.
 
 - `Player` – movement, jumping, eating and the chase camera.
 - `SkeletonUnicorn`, `Hair`, `bones` – the unicorn's model and animation, its springy mane
-  and tail, and the helpers that build bone shapes.
+  and tail, and its bone and hair shapes.
+- `geometry`, `textures` – shared helpers for building shapes and painting textures in code.
 - `World`, `Chunk` – the sky and moonlight, and the 32×32 chunks of scenery that load around
   the player as it moves.
-- `layout` – decides what stands where. It's seeded, so a chunk always comes back the same.
+- `layout` – decides what stands where, and how big each kind of prop is. It's seeded, so a chunk always comes back the same.
 - `collision` – keeps the unicorn out of solid props and finds nearby pumpkins.
 - `Ground`, `GroundCover`, `terrain` – the ground shader, the grass, pebbles and leaves on
   top, and the noise they share so grass grows where the ground is painted green.

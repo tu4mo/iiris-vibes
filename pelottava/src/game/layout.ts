@@ -5,10 +5,25 @@ import { MathUtils } from 'three'
 
 export const CHUNK_SIZE = 32
 
+/** The chunk containing (x, z). Chunks are centred on multiples of `CHUNK_SIZE`. */
+export const chunkAt = (x: number, z: number) => ({ cx: Math.round(x / CHUNK_SIZE), cz: Math.round(z / CHUNK_SIZE) })
+
 /** The mound of earth in front of a headstone, in the grave's local space. */
 export const GRAVE_MOUND = { offset: 0.9, width: 0.8, length: 1.5 }
 
 export type PropKind = 'tree' | 'grave' | 'cross' | 'rock' | 'pumpkin'
+
+/**
+ * Footprint radius and height of each prop at scale 1. Anything at or above a prop's height passes
+ * over it, so pumpkins, with no height, are trampled rather than bumped into.
+ */
+export const SHAPES: Record<PropKind, { radius: number; height: number }> = {
+  tree: { radius: 0.32, height: Infinity },
+  rock: { radius: 0.55, height: 0.5 },
+  grave: { radius: 0.38, height: 1.1 },
+  cross: { radius: 0.2, height: 1.4 },
+  pumpkin: { radius: 0.53, height: 0 },
+}
 
 export type Prop = {
   kind: PropKind

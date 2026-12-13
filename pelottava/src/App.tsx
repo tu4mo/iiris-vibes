@@ -9,7 +9,8 @@ import { World } from './game/World'
 export default function App() {
   return (
     <KeyboardControls map={keyMap}>
-      <Canvas shadows camera={{ fov: 60, near: 0.1, far: 400, position: [0, 3.4, -7.5] }}>
+      {/* The effect composer does its own antialiasing, so the canvas doesn't need to. */}
+      <Canvas shadows gl={{ antialias: false }} camera={{ fov: 60, near: 0.1, far: 400, position: [0, 3.4, -7.5] }}>
         <World />
         <Player />
         <Bats />

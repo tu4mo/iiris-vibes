@@ -1,10 +1,9 @@
 import { useFrame } from '@react-three/fiber'
 import { useRef } from 'react'
-import { CanvasTexture, MeshStandardMaterial, SRGBColorSpace, type Group } from 'three'
+import { CylinderGeometry, MeshStandardMaterial, SphereGeometry, type Group } from 'three'
 import { eatenPumpkins } from './state'
+import { canvasTexture } from './textures'
 
-// The textures wrap a sphere, so 512px spans the full circumference and 256px pole to pole.
-// The face is drawn around u = 0.25, which three.js maps to the sphere's +Z side.
 const WIDTH = 512
 const HEIGHT = 256
 const FACE_X = WIDTH / 4
@@ -51,22 +50,12 @@ const faces: Draw[] = [
   },
 ]
 
-function canvasTexture(paint: Draw) {
-  const canvas = document.createElement('canvas')
-  canvas.width = WIDTH
-  canvas.height = HEIGHT
-  paint(canvas.getContext('2d')!)
-  const texture = new CanvasTexture(canvas)
-  texture.colorSpace = SRGBColorSpace
-  return texture
-}
-
 const materials = faces.map(
   (drawFace) =>
     new MeshStandardMaterial({
       roughness: 0.7,
       // Orange skin with darker ribs, and the carved face left dark.
-      map: canvasTexture((ctx) => {
+      map: canvasTexture(WIDTH, HEIGHT, (ctx) => {
         ctx.fillStyle = '#d4610f'
         ctx.fillRect(0, 0, WIDTH, HEIGHT)
         ctx.strokeStyle = '#8a3606'
@@ -83,7 +72,7 @@ const materials = faces.map(
       // Candlelight shining out through the face.
       emissive: '#ffa53a',
       emissiveIntensity: 3,
-      emissiveMap: canvasTexture((ctx) => {
+      emissiveMap: canvasTexture(WIDTH, HEIGHT, (ctx) => {
         ctx.fillStyle = '#000000'
         ctx.fillRect(0, 0, WIDTH, HEIGHT)
         ctx.fillStyle = '#ffffff'
@@ -93,6 +82,9 @@ const materials = faces.map(
 )
 
 const stemMat = new MeshStandardMaterial({ color: '#3b4a1f', roughness: 1 })
+
+const bodyGeometry = new SphereGeometry(0.38, 32, 16)
+const stemGeometry = new CylinderGeometry(0.03, 0.05, 0.16, 5)
 
 export function Pumpkin({ seed }: { seed: number }) {
   const ref = useRef<Group>(null)
@@ -110,12 +102,14 @@ export function Pumpkin({ seed }: { seed: number }) {
 
   return (
     <group ref={ref}>
-      <mesh material={materials[seed % materials.length]} castShadow scale={[1, 0.8, 1]} position-y={0.3}>
-        <sphereGeometry args={[0.38, 32, 16]} />
-      </mesh>
-      <mesh material={stemMat} position-y={0.64}>
-        <cylinderGeometry args={[0.03, 0.05, 0.16, 5]} />
-      </mesh>
+      <mesh
+        geometry={bodyGeometry}
+        material={materials[seed % materials.length]}
+        castShadow
+        scale={[1, 0.8, 1]}
+        position-y={0.3}
+      />
+      <mesh geometry={stemGeometry} material={stemMat} position-y={0.64} />
     </group>
   )
 }

@@ -58,8 +58,8 @@ export function Bats() {
 
       const flap = Math.sin(t * c.flapSpeed * (1 + flee * 0.6) + c.phase)
       // Beat up and down while sweeping back and forth, so the flapping reads from every side.
-      wingPair.children.forEach((wing, w) => {
-        const side = w === 0 ? 1 : -1
+      wingPair.children.forEach((wing) => {
+        const side = Math.sign(wing.position.x)
         wing.rotation.set(0, side * (0.25 + flap * 0.35), side * (0.1 + flap * 0.6))
       })
     })

@@ -14,8 +14,7 @@ import {
   Vector3,
   type Material,
 } from 'three'
-import { SHAPES } from './collision'
-import { CHUNK_SIZE, GRAVE_MOUND, mulberry32, type Prop } from './layout'
+import { CHUNK_SIZE, GRAVE_MOUND, SHAPES, mulberry32, type Prop } from './layout'
 import { player } from './state'
 import { grassiness } from './terrain'
 
@@ -144,9 +143,8 @@ const tuft = tuftGeometry()
 const pebble = new DodecahedronGeometry(1, 0)
 const leaf = leafGeometry()
 
-// Bare ground kept around each prop beyond its collision footprint, and around (non-solid) pumpkins.
+// Bare ground kept around each prop beyond its collision footprint.
 const CLEARANCE = 0.07
-const PUMPKIN_RADIUS = 0.53
 
 const LEAF_COLORS = ['#6a2c0e', '#8a4212', '#3e2511', '#704d1b', '#4f1a0c'].map((c) => new Color(c))
 
@@ -187,7 +185,7 @@ export function GroundCover({ cx, cz, props }: { cx: number; cz: number; props: 
 
     // Circles of bare ground: each prop's base, plus the mound in front of each headstone.
     const keepOut = props.flatMap((p) => {
-      const radius = (SHAPES[p.kind]?.radius ?? PUMPKIN_RADIUS) + CLEARANCE
+      const radius = SHAPES[p.kind].radius + CLEARANCE
       const circles = [{ x: p.x, z: p.z, radius: radius * p.scale }]
       if (p.kind === 'grave') {
         circles.push({

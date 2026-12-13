@@ -5,25 +5,20 @@ import type { DirectionalLight, Group } from 'three'
 import { Chunk } from './Chunk'
 import { Ground } from './Ground'
 import { GrassWind } from './GroundCover'
-import { CHUNK_SIZE } from './layout'
+import { chunkAt } from './layout'
 import { player } from './state'
 
 const VIEW_RADIUS = 2
 
 export function World() {
   const [center, setCenter] = useState({ cx: 0, cz: 0 })
-  const centerRef = useRef(center)
   const sky = useRef<Group>(null)
   const moonlight = useRef<DirectionalLight>(null)
 
   useFrame(() => {
     const { x, z } = player.position
-    const cx = Math.round(x / CHUNK_SIZE)
-    const cz = Math.round(z / CHUNK_SIZE)
-    if (cx !== centerRef.current.cx || cz !== centerRef.current.cz) {
-      centerRef.current = { cx, cz }
-      setCenter(centerRef.current)
-    }
+    const { cx, cz } = chunkAt(x, z)
+    if (cx !== center.cx || cz !== center.cz) setCenter({ cx, cz })
 
     // The sky and shadow-casting moonlight travel with the player so the world never ends.
     sky.current!.position.set(x, 0, z)

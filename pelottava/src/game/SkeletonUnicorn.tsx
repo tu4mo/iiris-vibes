@@ -16,7 +16,8 @@ import {
   type Object3D,
   type PointLight,
 } from 'three'
-import { boneMat, bonePlate, lock, longBone, loft, merge, place, taperedTube, type Vec3 } from './bones'
+import { boneMat, bonePlate, lock, longBone } from './bones'
+import { loft, merge, place, taperedTube, type Vec3 } from './geometry'
 import { Hair } from './Hair'
 import { player } from './state'
 
@@ -323,7 +324,6 @@ type Segment = {
   geometry: BufferGeometry
   length: number
   rest: number
-  extra?: BufferGeometry
 }
 
 const knob = (radius: number, position: Vec3 = [0, 0, 0]) => place(new SphereGeometry(radius, 14, 10), position)
@@ -341,53 +341,42 @@ const hoofGeometry = new LatheGeometry(
   20,
 )
 
-const pastern = (): Segment => ({
-  geometry: longBone(0.1, 0.06),
-  length: 0.1,
-  rest: -0.4,
-  extra: knob(0.075),
-})
-
-const hoof = (): Segment => ({ geometry: hoofGeometry, length: 0.11, rest: 0.4 })
+const pastern: Segment = { geometry: merge([longBone(0.1, 0.06), knob(0.075)]), length: 0.1, rest: -0.4 }
+const hoof: Segment = { geometry: hoofGeometry, length: 0.11, rest: 0.4 }
 
 const frontLeg: Segment[] = [
-  { geometry: longBone(0.4, 0.085), length: 0.4, rest: 0.25, extra: knob(0.12) },
-  { geometry: longBone(0.4, 0.072), length: 0.4, rest: -0.25, extra: knob(0.095, [0, 0, -0.02]) },
-  { geometry: longBone(0.3, 0.062), length: 0.3, rest: 0, extra: knob(0.09) },
-  pastern(),
-  hoof(),
+  { geometry: merge([longBone(0.4, 0.085), knob(0.12)]), length: 0.4, rest: 0.25 },
+  { geometry: merge([longBone(0.4, 0.072), knob(0.095, [0, 0, -0.02])]), length: 0.4, rest: -0.25 },
+  { geometry: merge([longBone(0.3, 0.062), knob(0.09)]), length: 0.3, rest: 0 },
+  pastern,
+  hoof,
 ]
 
 const hindLeg: Segment[] = [
-  { geometry: longBone(0.42, 0.09), length: 0.42, rest: -0.35, extra: knob(0.13) },
-  { geometry: longBone(0.4, 0.072), length: 0.4, rest: 0.85, extra: knob(0.095, [0, 0, 0.02]) },
+  { geometry: merge([longBone(0.42, 0.09), knob(0.13)]), length: 0.42, rest: -0.35 },
+  { geometry: merge([longBone(0.4, 0.072), knob(0.095, [0, 0, 0.02])]), length: 0.4, rest: 0.85 },
   {
-    geometry: longBone(0.36, 0.062),
+    geometry: merge([longBone(0.36, 0.062), knob(0.09), knob(0.06, [0, 0.05, -0.07])]),
     length: 0.36,
     rest: -0.5,
-    extra: merge([knob(0.09), knob(0.06, [0, 0.05, -0.07])]),
   },
-  pastern(),
-  hoof(),
+  pastern,
+  hoof,
 ]
 
 type Pose = (gait: Gait, phase: number) => number[]
 
-const frontPose: Pose = ({ stride, tuck }, p) => {
-  const swing = Math.sin(p) * stride
-  const lift = Math.max(0, -Math.cos(p)) * stride
-  const walk = [swing * 0.9, lift * 0.3, lift * 2.0, lift * 1.0, 0]
-  const tucked = [-0.6, 0.2, 1.7, 0.6, 0]
-  return walk.map((a, i) => MathUtils.lerp(a, tucked[i], tuck))
-}
+/** Swings the top joint back and forth, bending each joint by its `bend` while the hoof is off the ground. */
+const makePose =
+  (reach: number, bend: number[], tucked: number[]): Pose =>
+  ({ stride, tuck }, p) => {
+    const swing = Math.sin(p) * stride * reach
+    const lift = Math.max(0, -Math.cos(p)) * stride
+    return tucked.map((t, i) => MathUtils.lerp((i === 0 ? swing : 0) + lift * bend[i], t, tuck))
+  }
 
-const hindPose: Pose = ({ stride, tuck }, p) => {
-  const swing = Math.sin(p) * stride
-  const lift = Math.max(0, -Math.cos(p)) * stride
-  const walk = [swing * 0.8, lift * 0.7, -lift * 1.3, lift * 1.0, 0]
-  const tucked = [-0.3, 0.5, -1.0, 0.6, 0]
-  return walk.map((a, i) => MathUtils.lerp(a, tucked[i], tuck))
-}
+const frontPose = makePose(0.9, [0, 0.3, 2, 1, 0], [-0.6, 0.2, 1.7, 0.6, 0])
+const hindPose = makePose(0.8, [0, 0.7, -1.3, 1, 0], [-0.3, 0.5, -1, 0.6, 0])
 
 function Leg({
   position,
@@ -422,7 +411,6 @@ function Leg({
         position-y={i === 0 ? 0 : -segments[i - 1].length}
       >
         <mesh geometry={s.geometry} material={boneMat} castShadow />
-        {s.extra && <mesh geometry={s.extra} material={boneMat} castShadow />}
         {chain}
       </group>
     )
@@ -446,7 +434,7 @@ function Head({ motion }: { motion: RefObject<Motion> }) {
   })
 
   return (
-    <group>
+    <>
       <mesh geometry={skullGeometry} material={boneMat} castShadow />
       <Hair geometry={headManeGeometry} stiffness={18} />
       {[-1, 1].map((side) => {
@@ -478,7 +466,7 @@ function Head({ motion }: { motion: RefObject<Motion> }) {
         <mesh geometry={jawGeometry} material={boneMat} castShadow />
       </group>
       <mesh geometry={hornGeometry} material={boneMat} castShadow position={[0, 0.19, 0.1]} rotation-x={0.4} />
-    </group>
+    </>
   )
 }
 

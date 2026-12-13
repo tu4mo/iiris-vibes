@@ -1,12 +1,4 @@
-import { CHUNK_SIZE, generateChunk, type Prop, type PropKind } from './layout'
-
-// Footprint radius and height of each solid prop at scale 1. Pumpkins are small enough to trample.
-export const SHAPES: Partial<Record<PropKind, { radius: number; height: number }>> = {
-  tree: { radius: 0.32, height: Infinity },
-  rock: { radius: 0.55, height: 0.5 },
-  grave: { radius: 0.38, height: 1.1 },
-  cross: { radius: 0.2, height: 1.4 },
-}
+import { SHAPES, chunkAt, generateChunk, type Prop, type PropKind } from './layout'
 
 const cache = new Map<string, Prop[]>()
 
@@ -23,8 +15,7 @@ function chunkProps(cx: number, cz: number) {
 }
 
 function* propsNear(x: number, z: number) {
-  const cx = Math.round(x / CHUNK_SIZE)
-  const cz = Math.round(z / CHUNK_SIZE)
+  const { cx, cz } = chunkAt(x, z)
   for (let dx = -1; dx <= 1; dx++) {
     for (let dz = -1; dz <= 1; dz++) {
       yield* chunkProps(cx + dx, cz + dz)
@@ -39,7 +30,7 @@ function* propsNear(x: number, z: number) {
 export function resolveCollisions(x: number, z: number, radius: number, y = 0) {
   for (const p of propsNear(x, z)) {
     const shape = SHAPES[p.kind]
-    if (!shape || y >= shape.height * p.scale) continue
+    if (y >= shape.height * p.scale) continue
     const ox = x - p.x
     const oz = z - p.z
     const min = radius + shape.radius * p.scale
@@ -74,7 +65,7 @@ export function isBlocked(ax: number, az: number, bx: number, bz: number, margin
   const lengthSq = sx * sx + sz * sz || 1e-6
   for (const p of propsNear((ax + bx) / 2, (az + bz) / 2)) {
     const shape = SHAPES[p.kind]
-    if (!shape || shape.height * p.scale < height) continue
+    if (shape.height * p.scale < height) continue
     const t = Math.min(Math.max(((p.x - ax) * sx + (p.z - az) * sz) / lengthSq, 0), 1)
     const distance = Math.hypot(ax + sx * t - p.x, az + sz * t - p.z)
     if (distance < margin + shape.radius * p.scale) return true

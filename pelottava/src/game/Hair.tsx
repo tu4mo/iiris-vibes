@@ -61,6 +61,7 @@ function hairMaterials() {
   // The shadow pass needs the same bend, or the shadow would stay frozen in place.
   const depthMaterial = new MeshDepthMaterial({ depthPacking: RGBADepthPacking })
   depthMaterial.onBeforeCompile = injectSway(uniforms)
+  // Reached through the mesh each frame, as React's rules don't allow mutating a memoized value directly.
   material.userData.sway = uniforms
   return { material, depthMaterial }
 }
@@ -68,16 +69,16 @@ function hairMaterials() {
 type HairProps = Omit<ThreeElements['mesh'], 'geometry' | 'material'> & {
   geometry: BufferGeometry
   /** How hard the hair springs back to rest. Lower is floppier. */
-  stiffness?: number
+  stiffness: number
   damping?: number
   /** How far the hair streams back per unit of speed. */
   drag?: number
-  /** How strongly the hair lags behind sudden changes of motion. */
-  inertia?: number
   /** How much the hair lifts per unit of speed, as if caught by the wind. */
   lift?: number
 }
 
+/** How strongly the hair lags behind sudden changes of motion. */
+const INERTIA = 0.07
 const MAX_SWAY = 1.2
 const FULL_FLUTTER_SPEED = 15
 const MAX_ACCELERATION = 40
@@ -98,10 +99,9 @@ const b = new Vector3()
  */
 export function Hair({
   geometry,
-  stiffness = 16,
+  stiffness,
   damping = 2.6,
   drag = 0.08,
-  inertia = 0.07,
   lift = 0.03,
   ...props
 }: HairProps) {
@@ -150,7 +150,7 @@ export function Hair({
       .copy(s.velocity)
       .multiplyScalar(-drag)
       .add(a.set(0, groundSpeed * lift, 0))
-      .addScaledVector(s.acceleration, -inertia)
+      .addScaledVector(s.acceleration, -INERTIA)
     // Integrate in fixed small steps so the result doesn't depend on the frame rate.
     for (let left = dt; left > 1e-6; left -= STEP) {
       const h = Math.min(STEP, left)

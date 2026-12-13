@@ -1,7 +1,5 @@
 import type { Ref } from 'react'
 import {
-  BufferGeometry,
-  CanvasTexture,
   Color,
   ConeGeometry,
   DoubleSide,
@@ -9,14 +7,15 @@ import {
   LatheGeometry,
   MeshStandardMaterial,
   QuadraticBezierCurve3,
-  SRGBColorSpace,
   SphereGeometry,
   SplineCurve,
   Vector2,
   Vector3,
+  type BufferGeometry,
   type Group,
 } from 'three'
-import { merge, place, taperedTube, type Vec3 } from './bones'
+import { indexedGeometry, merge, place, taperedTube, type Vec3 } from './geometry'
+import { canvasTexture } from './textures'
 
 // A chubby, toy-like bat: an egg of a body with cupped ears, huge glowing orange eyes, stubby feet
 // and scalloped wings. It faces +Z, with its wings spread along X.
@@ -50,7 +49,7 @@ function ear(scale: number) {
     [0.025, 0.29],
     [0.0001, 0.325],
   ].map(([x, y]) => new Vector2(x, y))
-  return place(new LatheGeometry(new SplineCurve(outline).getPoints(24), 24), [0, 0, 0], [0, 0, 0], [scale, scale, scale * 0.5])
+  return new LatheGeometry(new SplineCurve(outline).getPoints(24), 24).scale(scale, scale, scale * 0.5)
 }
 
 const bodyGeometry = merge([
@@ -67,20 +66,18 @@ const bodyGeometry = merge([
   }),
 ])
 
-// Like the pumpkins' faces, the eye is drawn around u = 0.25, which is the sphere's +Z side.
-function eyeTexture() {
-  const canvas = document.createElement('canvas')
-  canvas.width = 512
-  canvas.height = 256
-  const ctx = canvas.getContext('2d')!
-  const x = canvas.width / 4
-  const y = canvas.height / 2
+const EYE_WIDTH = 512
+const EYE_HEIGHT = 256
+
+const eyeMap = canvasTexture(EYE_WIDTH, EYE_HEIGHT, (ctx) => {
+  const x = EYE_WIDTH / 4
+  const y = EYE_HEIGHT / 2
   const iris = ctx.createRadialGradient(x, y + 20, 20, x, y, 115)
   iris.addColorStop(0, '#ffc21a')
   iris.addColorStop(0.55, '#ff8a0a')
   iris.addColorStop(1, '#c93a00')
   ctx.fillStyle = iris
-  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.fillRect(0, 0, EYE_WIDTH, EYE_HEIGHT)
   const dot = (dx: number, dy: number, radius: number, color: string) => {
     ctx.fillStyle = color
     ctx.beginPath()
@@ -89,12 +86,7 @@ function eyeTexture() {
   }
   dot(0, 0, 42, '#080505')
   dot(14, -18, 12, '#ffffff')
-  const texture = new CanvasTexture(canvas)
-  texture.colorSpace = SRGBColorSpace
-  return texture
-}
-
-const eyeMap = eyeTexture()
+})
 const eyeMat = new MeshStandardMaterial({
   map: eyeMap,
   emissive: '#ffffff',
@@ -147,12 +139,7 @@ function webbing(from: QuadraticBezierCurve3, to: QuadraticBezierCurve3, scallop
       }
     }
   }
-  const geometry = new BufferGeometry()
-  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
-  geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2))
-  geometry.setIndex(indices)
-  geometry.computeVertexNormals()
-  return geometry
+  return indexedGeometry(positions, uvs, indices)
 }
 
 const fingerCurves = FINGERS.map(
@@ -176,8 +163,8 @@ const wingGeometry = merge([
   tint(place(new ConeGeometry(0.02, 0.09, 8), [0.24, 0.295, 0.005], [0, 0, 0.25]), CLAW),
 ])
 
-/** `wings` receives a group whose two children are the right and left wing, hinged at the shoulder. */
-export function Bat({ wings }: { wings?: Ref<Group> }) {
+/** `wings` receives a group whose two children are the wings, hinged at the shoulder on either side of X = 0. */
+export function Bat({ wings }: { wings: Ref<Group> }) {
   return (
     <>
       <mesh geometry={bodyGeometry} material={skinMat} />
