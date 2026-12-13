@@ -1,11 +1,12 @@
-name: Deploy Unicorn to GitHub Pages
+name: Deploy to GitHub Pages
 
 on:
   push:
     branches: [main]
     paths:
       - 'unicorn/**'
-      - '.github/workflows/deploy-unicorn.yml'
+      - 'pelottava/**'
+      - '.github/workflows/deploy.yml'
   workflow_dispatch:
 
 permissions:
@@ -20,9 +21,6 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: unicorn
     steps:
       - uses: actions/checkout@v4
 
@@ -30,13 +28,17 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: unicorn/package-lock.json
+          cache-dependency-path: '*/package-lock.json'
 
-      - run: npm ci
-
-      - run: npm run build -- --base=/${{ github.event.repository.name }}/unicorn/
-
-      - run: mkdir -p ../_site && cp -r dist ../_site/unicorn
+      # Each deploy replaces the whole site, so always build every app.
+      - name: Build apps
+        run: |
+          mkdir _site
+          for app in unicorn pelottava; do
+            npm ci --prefix "$app"
+            npm run build --prefix "$app" -- --base="/${{ github.event.repository.name }}/$app/"
+            cp -r "$app/dist" "_site/$app"
+          done
 
       - uses: actions/configure-pages@v5
 
