@@ -27,7 +27,7 @@ const GRAZE_REACH = 1.6
 const MEAL_TIME = 2.8
 const CHEW_START = 0.55
 const CHEW_END = MEAL_TIME - 0.7
-// Camera angles to watch a meal from, relative to behind the unicorn: side-on first, then from the
+// Camera angles to watch a meal or a roar from, relative to behind the unicorn: side-on first, then from the
 // front or back quarter.
 const SIDE_VIEWS = [Math.PI / 2, Math.PI / 2 - 0.5, Math.PI / 2 + 0.6]
 const SIDE_VIEW_DISTANCE = 6
@@ -43,8 +43,9 @@ export function Player() {
   const verticalVelocity = useRef(0)
   const [, getKeys] = useKeyboardControls<Controls>()
   const orbit = useRef({ yaw: 0, pitch: 0, dragging: false })
-  // While eating, the camera swings round to watch from the side: 0 behind, 1 fully side-on.
+  // While eating or roaring, the camera swings round to watch from the side: 0 behind, 1 fully side-on.
   const sideView = useRef({ amount: 0, yaw: Math.PI / 2 })
+  const wasRoaring = useRef(false)
   const canvas = useThree((state) => state.gl.domElement)
 
   // Drag with the mouse to look around the unicorn.
@@ -73,6 +74,21 @@ export function Player() {
       canvas.removeEventListener('pointermove', move)
     }
   }, [canvas])
+
+  /** Picks the side to watch the head at (x, z) from, skipping any view a tree trunk would block. */
+  const chooseSideView = (heading: number, x: number, z: number) => {
+    const side = sideView.current
+    // Stay on the side the camera is already on, or else the one it leans towards.
+    const preferred = (side.amount > 0.1 ? side.yaw : orbit.current.yaw) < 0 ? -1 : 1
+    const views = SIDE_VIEWS.flatMap((yaw) => [preferred * yaw, -preferred * yaw])
+    const clear = views.find((yaw) => {
+      const angle = heading + Math.PI + yaw
+      const cameraX = x + Math.sin(angle) * SIDE_VIEW_DISTANCE
+      const cameraZ = z + Math.cos(angle) * SIDE_VIEW_DISTANCE
+      return !isBlocked(x, z, cameraX, cameraZ, 0.8, 0.9)
+    })
+    side.yaw = clear ?? views[0]
+  }
 
   useFrame(({ camera }, rawDt) => {
     const dt = Math.min(rawDt, 0.05)
@@ -121,23 +137,20 @@ export function Player() {
       )
       if (pumpkin) {
         meal.current = { seed: pumpkin.seed, x: pumpkin.x, z: pumpkin.z, time: 0 }
-        // Pick the camera angle from where the unicorn will stand while eating. Prefer the side the
-        // camera already leans towards, and skip any view a tree trunk would block.
+        // Pick the camera angle from where the unicorn will stand while eating.
         const heading = Math.atan2(pumpkin.x - pos.x, pumpkin.z - pos.z)
-        const headX = pumpkin.x - Math.sin(heading) * GRAZE_REACH * 0.3
-        const headZ = pumpkin.z - Math.cos(heading) * GRAZE_REACH * 0.3
-        const preferred = orbit.current.yaw < 0 ? -1 : 1
-        const views = SIDE_VIEWS.flatMap((yaw) => [preferred * yaw, -preferred * yaw])
-        const clear = views.find((yaw) => {
-          const angle = heading + Math.PI + yaw
-          const x = headX + Math.sin(angle) * SIDE_VIEW_DISTANCE
-          const z = headZ + Math.cos(angle) * SIDE_VIEW_DISTANCE
-          return !isBlocked(headX, headZ, x, z, 0.8, 0.9)
-        })
-        sideView.current.yaw = clear ?? views[0]
+        chooseSideView(
+          heading,
+          pumpkin.x - Math.sin(heading) * GRAZE_REACH * 0.3,
+          pumpkin.z - Math.cos(heading) * GRAZE_REACH * 0.3,
+        )
         eatenPumpkins.set(pumpkin.seed, 0)
       }
     }
+    const roaring = keys.roar && !meal.current
+    if (roaring && !wasRoaring.current) chooseSideView(player.heading, pos.x + forwardX, pos.z + forwardZ)
+    wasRoaring.current = roaring
+
     const food = meal.current
     if (food) {
       food.time += dt
@@ -191,7 +204,7 @@ export function Player() {
       o.pitch = MathUtils.damp(o.pitch, 0, 2, dt)
     }
     const side = sideView.current
-    side.amount = MathUtils.damp(side.amount, meal.current && !o.dragging ? 1 : 0, 2.5, dt)
+    side.amount = MathUtils.damp(side.amount, (meal.current || roaring) && !o.dragging ? 1 : 0, 2.5, dt)
     const s = side.amount
     const distance = MathUtils.lerp(CAMERA_DISTANCE + Math.abs(m.speed) * 0.15, SIDE_VIEW_DISTANCE, s)
     const angle = player.heading + Math.PI + MathUtils.lerp(o.yaw, side.yaw, s)
@@ -201,15 +214,17 @@ export function Player() {
       pos.y + Math.sin(elevation) * distance,
       pos.z + Math.cos(angle) * Math.cos(elevation) * distance,
     )
-    camera.position.lerp(cameraGoal, 1 - Math.exp(-(o.dragging ? 10 : 3) * dt))
+    // Side-on, keep up with a moving unicorn more tightly, or the camera would trail behind it.
+    const follow = o.dragging ? 10 : 3 + 6 * s * Math.min(Math.abs(m.speed) / RUN_SPEED, 1)
+    camera.position.lerp(cameraGoal, 1 - Math.exp(-follow * dt))
     if (m.roar > 0.05) {
       camera.position.x += (Math.random() - 0.5) * 0.08 * m.roar
       camera.position.y += (Math.random() - 0.5) * 0.08 * m.roar
     }
 
-    // Side-on, look at the lowered head and the pumpkin rather than ahead of the unicorn.
+    // Side-on, look at the head (lowered to the pumpkin while eating) rather than ahead of the unicorn.
     const lead = MathUtils.lerp(Math.max(0, Math.cos(o.yaw)) * 2, 0.9, s)
-    lookGoal.set(pos.x + forwardX * lead, pos.y + MathUtils.lerp(1.8, 1.1, s), pos.z + forwardZ * lead)
+    lookGoal.set(pos.x + forwardX * lead, pos.y + MathUtils.lerp(1.8, 1.1, s * m.graze), pos.z + forwardZ * lead)
     look.lerp(lookGoal, 1 - Math.exp(-10 * dt))
     camera.lookAt(look)
   })
