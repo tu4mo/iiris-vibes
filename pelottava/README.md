@@ -22,6 +22,9 @@ with [three.js](https://threejs.org) through
 
 ## Development
 
+This is an npm workspace, so dependencies are installed once for the whole repo and locked in
+the root `package-lock.json`. From this directory:
+
 ```sh
 npm install
 npm run dev     # start the dev server

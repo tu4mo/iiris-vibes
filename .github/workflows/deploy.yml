@@ -6,6 +6,8 @@ on:
     paths:
       - 'unicorn/**'
       - 'pelottava/**'
+      - 'package.json'
+      - 'package-lock.json'
       - '.github/workflows/deploy.yml'
   workflow_dispatch:
 
@@ -28,15 +30,15 @@ jobs:
         with:
           node-version: 26
           cache: npm
-          cache-dependency-path: '*/package-lock.json'
+
+      - run: npm ci
 
       # Each deploy replaces the whole site, so always build every app.
       - name: Build apps
         run: |
           mkdir _site
           for app in unicorn pelottava; do
-            npm ci --prefix "$app"
-            npm run build --prefix "$app" -- --base="/${{ github.event.repository.name }}/$app/"
+            npm run build --workspace "$app" -- --base="/${{ github.event.repository.name }}/$app/"
             cp -r "$app/dist" "_site/$app"
           done
 

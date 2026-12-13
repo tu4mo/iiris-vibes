@@ -1,0 +1,12 @@
+{
+  "name": "iiris-vibes",
+  "private": true,
+  "workspaces": [
+    "unicorn",
+    "pelottava"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces",
+    "lint": "npm run lint --workspaces"
+  }
+}
