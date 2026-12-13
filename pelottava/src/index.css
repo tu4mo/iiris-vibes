@@ -1,0 +1,53 @@
+html,
+body,
+#root {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #06080e;
+}
+
+.hud {
+  position: fixed;
+  top: 24px;
+  left: 28px;
+  color: #c9d6c4;
+  font-family: system-ui, sans-serif;
+  pointer-events: none;
+  user-select: none;
+}
+
+.hud h1 {
+  margin: 0 0 12px;
+  font-family: 'Creepster', system-ui, sans-serif;
+  font-size: 56px;
+  font-weight: 400;
+  letter-spacing: 3px;
+  color: #7dffb5;
+  text-shadow:
+    0 0 12px rgba(77, 255, 154, 0.6),
+    0 0 32px rgba(77, 255, 154, 0.3);
+}
+
+.hud ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  line-height: 2;
+  opacity: 0.75;
+}
+
+.hud kbd {
+  display: inline-block;
+  min-width: 1.4em;
+  margin-right: 4px;
+  padding: 0 6px;
+  border: 1px solid rgba(201, 214, 196, 0.4);
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+}
